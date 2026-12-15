@@ -46,7 +46,7 @@ extraction:
   try_folder_read: true        # demuestra la lectura de carpetas particionadas completas por servicio
 
 transformation:                # Fase 4 (Byron)
-  tip_percentage_base: fare_amount   # PENDIENTE de confirmar con el ingeniero: fare_amount | total_amount
+  tip_percentage_base: fare_amount   #  fare_amount | total_amount
   target_rows_per_file: 2000000      # control de archivos de salida (filas por archivo Parquet)
 
 
