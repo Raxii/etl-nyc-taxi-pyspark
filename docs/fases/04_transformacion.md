@@ -17,7 +17,7 @@ Entrada: `bronze/consolidated/<pid>/` · Salida para Matius: `bronze/transformed
 | trip_duration_minutes | (unix_micros(dropoff) − unix_micros(pickup)) / 60·10⁶ |
 | average_speed_mph | trip_distance / (duración/60), solo si duración > 0 y distancia ≥ 0 |
 | fare_per_mile | fare_amount / trip_distance, solo si distancia > 0 |
-| tip_percentage | tip_amount / base × 100, solo si base > 0. Base configurable: `transformation.tip_percentage_base` (YAML) o `--tip-base` (CLI); por defecto `fare_amount`, **pendiente de confirmación del ingeniero** |
+| tip_percentage | tip_amount / base × 100, solo si base > 0. Base configurable: `transformation.tip_percentage_base` (YAML) o `--tip-base` (CLI); por defecto `fare_amount`|
 | is_airport_trip | origen **o** destino ∈ {1 Newark, 132 JFK, 138 LaGuardia}; los nulos cuentan como "no aeropuerto" (nunca NULL) |
 
 7. **Sospechas** (se marcan, no se eliminan). `suspicion_reasons` contiene las 9 reglas obligatorias: `DISTANCE_NONPOSITIVE`, `TOTAL_NONPOSITIVE`, `FARE_NEGATIVE`, `DURATION_NONPOSITIVE`, `DURATION_OVER_MAX` (>480), `SPEED_OVER_MAX` (>100 mph), `TIP_OVER_MAX_PCT` (>100 %), `PICKUP_AFTER_DROPOFF` y `PICKUP_IN_FUTURE`. Esta última se mide contra la hora de inicio de la ejecución, la misma para todas las filas. `is_suspicious_trip = size(suspicion_reasons) > 0`. Las reglas adicionales de `business_rules.json` (>60 mph, >50 USD/milla) y `MISSING_TIMESTAMP` van a `review_flags`: son informativas y no cuentan como sospecha.
