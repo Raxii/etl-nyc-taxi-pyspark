@@ -1,0 +1,7 @@
+{"service_type":"green","source":"NYC TLC Green Taxi Trip Records - Data Dictionary","columns":[
+{"name":"VendorID","type":"long"},{"name":"lpep_pickup_datetime","type":"timestamp"},{"name":"lpep_dropoff_datetime","type":"timestamp"},
+{"name":"store_and_fwd_flag","type":"string"},{"name":"RatecodeID","type":"double"},{"name":"PULocationID","type":"long"},{"name":"DOLocationID","type":"long"},
+{"name":"passenger_count","type":"double"},{"name":"trip_distance","type":"double"},{"name":"fare_amount","type":"double"},{"name":"extra","type":"double"},
+{"name":"mta_tax","type":"double"},{"name":"tip_amount","type":"double"},{"name":"tolls_amount","type":"double"},{"name":"ehail_fee","type":"double"},
+{"name":"improvement_surcharge","type":"double"},{"name":"total_amount","type":"double"},{"name":"payment_type","type":"double"},
+{"name":"trip_type","type":"double"},{"name":"congestion_surcharge","type":"double"}]}

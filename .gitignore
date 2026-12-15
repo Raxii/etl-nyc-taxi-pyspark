@@ -1,0 +1,35 @@
+# Secretos
+.env
+*.env
+!.env.example
+
+# Datos: viven en los Volumes de Databricks, no en el repositorio
+data/
+*.parquet
+*.parquet.part
+*.crc
+_SUCCESS
+
+# Entornos, cachés y archivos generados
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
+logs/
+
+# Compilación del informe LaTeX
+docs/informe/_tmp/
+docs/informe/_cap/
+docs/informe/*.aux
+docs/informe/*.log
+docs/informe/*.out
+docs/informe/*.toc
+docs/informe/*.fls
+docs/informe/*.fdb_latexmk
+docs/informe/*.synctex.gz
+docs/informe/Informe_Overleaf.zip

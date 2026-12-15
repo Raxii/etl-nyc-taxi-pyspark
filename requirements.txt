@@ -1,0 +1,8 @@
+# El pipeline corre en Databricks (computo serverless), que ya trae PySpark, PyArrow, Pandas y PyYAML.
+# Este archivo sirve para revisar o probar el codigo fuera de Databricks (requiere Java 17 para PySpark).
+pyspark>=3.5,<4.1
+pyarrow>=14
+pyyaml>=6
+pandas
+matplotlib
+pytest>=8,<9

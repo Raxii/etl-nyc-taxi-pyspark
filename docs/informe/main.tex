@@ -1,0 +1,1026 @@
+\documentclass[12pt,a4paper]{article}
+
+% ------------------------------------------------------------
+% Paquetes y configuración general
+% ------------------------------------------------------------
+\usepackage[spanish,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[dvipsnames,table]{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{setspace}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage{ragged2e}
+\usepackage{amsmath}
+\usepackage{etoolbox}
+
+\geometry{top=2.3cm,bottom=2.3cm,left=2.5cm,right=2.5cm}
+\setstretch{1.12}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\headheight}{15pt}
+\sloppy
+
+\definecolor{azulESPE}{RGB}{0,70,127}
+\definecolor{azulClaro}{RGB}{230,241,250}
+\definecolor{verdeClaro}{RGB}{232,246,239}
+\definecolor{grisCodigo}{RGB}{245,245,245}
+\definecolor{verdeComentario}{RGB}{0,110,60}
+\definecolor{rojoCadena}{RGB}{170,30,45}
+\definecolor{grisOscuro}{RGB}{70,70,70}
+\definecolor{naranjaClaro}{RGB}{255,245,225}
+
+\hypersetup{
+ colorlinks=true,
+ linkcolor=azulESPE,
+ urlcolor=azulESPE,
+ citecolor=azulESPE,
+ pdftitle={Informe técnico - Recuperación y procesamiento de archivos Parquet con PySpark},
+ pdfauthor={Byron Aguilar, Mateo Chanataxi y Santiago Nogales}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\scriptsize MODELADO AVANZADO DE BASES DE DATOS}
+\fancyhead[R]{\scriptsize PROYECTO II PARCIAL -- ETL NYC TAXI}
+\fancyfoot[C]{\small Página \thepage\ de \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\titleformat{\section}{\Large\bfseries\color{azulESPE}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\large\bfseries\color{grisOscuro}}{\thesubsection.}{0.5em}{}
+
+% Evita títulos y encabezados de tabla sueltos al final de una página.
+\newcommand{\reservar}[1]{\par\begingroup\dimen0=\pagegoal\advance\dimen0 by -\pagetotal
+  \ifdim\dimen0<#1\relax\ifdim\pagetotal>0pt\newpage\fi\fi\endgroup}
+\pretocmd{\section}{\reservar{13\baselineskip}}{}{}
+\pretocmd{\subsection}{\reservar{10\baselineskip}}{}{}
+\BeforeBeginEnvironment{longtable}{\par\nopagebreak}
+
+% Índice compacto y con espacio para números de dos cifras.
+\makeatletter
+\renewcommand*\l@section{\@dottedtocline{1}{0em}{2em}}
+\renewcommand*\l@subsection{\@dottedtocline{2}{2em}{2.8em}}
+\makeatother
+
+\lstdefinestyle{codigostyle}{
+ basicstyle=\ttfamily\footnotesize,
+ commentstyle=\color{verdeComentario},
+ stringstyle=\color{rojoCadena},
+ backgroundcolor=\color{grisCodigo},
+ breaklines=true,
+ breakatwhitespace=false,
+ frame=single,
+ rulecolor=\color{gray},
+ columns=fullflexible,
+ keepspaces=true,
+ showstringspaces=false,
+ numbers=left,
+ numberstyle=\tiny\color{gray},
+ numbersep=7pt,
+ tabsize=4,
+ captionpos=b,
+ literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+}
+\lstset{style=codigostyle}
+
+% Nombres técnicos largos: permiten salto de línea en guion bajo, punto y barra.
+\def\UrlBreaks{\do\/\do\-\do\.\do\_\do\=\do\:}
+\urlstyle{tt}
+\newcommand{\cod}{\path}
+
+% Captura: si el archivo no existe, se muestra un recuadro para reemplazarlo.
+\newcommand{\captura}[3][0.96\textwidth]{%
+\begin{figure}[H]\centering
+\IfFileExists{#2}{\fcolorbox{gray!50}{white}{\includegraphics[width=#1,height=0.46\textheight,keepaspectratio]{#2}}}{%
+\fbox{\begin{minipage}[c][4.0cm][c]{0.88\textwidth}\centering
+\textbf{Evidencia pendiente de insertar}\\[0.25cm]
+\texttt{\detokenize{#2}}
+\end{minipage}}}
+\caption{#3}
+\end{figure}}
+
+\newcommand{\nota}[1]{%
+\begin{center}
+\fcolorbox{azulESPE}{azulClaro}{%
+\begin{minipage}{0.91\textwidth}
+\textbf{Nota:} #1
+\end{minipage}}
+\end{center}}
+
+\begin{document}
+
+% ------------------------------------------------------------
+% Portada
+% ------------------------------------------------------------
+\begin{titlepage}
+\centering
+\vspace*{0.35cm}
+
+{\large\textbf{UNIVERSIDAD DE LAS FUERZAS ARMADAS ESPE}}\\[0.35cm]
+{\large\textbf{Departamento de Ciencias de la Computación}}\\[0.25cm]
+{\large\textbf{Carrera: Ingeniería en Tecnologías de la Información}}\\[0.8cm]
+
+\IfFileExists{imagenes/logo_espe.png}
+{\includegraphics[width=.34\textwidth]{imagenes/logo_espe.png}\\[0.5cm]}
+{\vspace{0.5cm}}
+
+{\Large\textbf{MODELADO AVANZADO DE BASES DE DATOS}}\\[0.65cm]
+{\Large\textbf{PROYECTO II PARCIAL}}\\[0.25cm]
+{\LARGE\bfseries RECUPERACIÓN Y PROCESAMIENTO DE ARCHIVOS PARQUET: ETL DE VIAJES DE TAXI DE NUEVA YORK\par}\vspace{0.4cm}
+{\large\textbf{PySpark, Databricks, Parquet y Delta Lake}}\\[0.9cm]
+
+\begin{tabular}{>{\bfseries}p{3.6cm}p{9.4cm}}
+Integrantes: & Byron Aguilar \\
+ & Mateo Chanataxi \\
+ & Santiago Nogales \\
+NRC: & 36588 \\
+Docente: & MAGI PAUL DÍAZ ZÚÑIGA \\
+Fecha: & 4 de diciembre de 2026 \\
+Herramientas: & Databricks (cómputo serverless, Unity Catalog, Delta Lake, Jobs y dashboards AI/BI), PySpark y PyArrow \\
+Repositorio: & \url{https://github.com/Raxii/etl-nyc-taxi-pyspark} \\
+\end{tabular}
+
+\vfill
+{\large Sangolquí -- Ecuador}\\[0.2cm]
+{\large 2026}
+\end{titlepage}
+
+{\setstretch{1.0}\setlength{\parskip}{0.12em}\tableofcontents}
+\newpage
+
+% ------------------------------------------------------------
+\section{Introducción}
+% ------------------------------------------------------------
+
+Una organización que migra hacia un modelo \textit{Data Lakehouse} conserva años de viajes de taxi en archivos Parquet. La auditoría inicial encontró esquemas que no coinciden entre archivos, datos incompletos, registros inválidos y archivos dañados. El encargo consiste en recuperar esa información, unificarla y dejarla disponible para consulta.
+
+Este informe describe el pipeline ETL construido con PySpark para resolver el caso. Procesa los 11 archivos exigidos de NYC Taxi \& Limousine Commission (TLC), con \textbf{44.502.927 viajes} de tres servicios, e incorpora archivos problemáticos del repositorio Apache Parquet Testing para demostrar que un archivo dañado se detecta, se clasifica y se aísla sin detener el proceso.
+
+El resultado son \textbf{43.930.213 viajes válidos} cargados como tablas Delta en Databricks. Los demás no se pierden: 559.765 quedan registrados como rechazados, con la regla incumplida y el valor original, y 12.949 como duplicados exactos. Las tres cantidades suman exactamente los viajes leídos.
+
+Todo el proceso se ejecuta en Databricks. Las cifras y capturas corresponden a la ejecución del 10 de diciembre de 2026 en el cómputo serverless, identificada con el \cod{process_id} \cod{20261210_222358_c072d327}. El proyecto se desarrolló primero en un equipo local con Docker y PostgreSQL; el mismo código se llevó a Databricks y los 44.502.927 viajes dieron exactamente las mismas cifras en los dos entornos.
+
+\section{Objetivos}
+
+\subsection{Objetivo general}
+Diseñar e implementar un pipeline ETL con PySpark que recupere, unifique, valide y cargue en una base de datos consultable los viajes históricos almacenados en archivos Parquet heterogéneos, dejando evidencia de cada decisión.
+
+\subsection{Objetivos específicos}
+\begin{itemize}[leftmargin=1.2cm]
+    \item Conservar los archivos originales sin modificación y construir un inventario técnico de cada uno.
+    \item Comparar los esquemas reales con los esperados y homologar los tres servicios en un esquema canónico.
+    \item Clasificar los archivos dañados, recuperar lo que se pueda certificar y enviar el resto a cuarentena.
+    \item Calcular campos derivados, eliminar duplicados técnicos y marcar los viajes sospechosos.
+    \item Separar los registros válidos de los inválidos con reglas explícitas y medir la calidad.
+    \item Construir las tablas analíticas, cargarlas como tablas Delta y verificarlas con consultas SQL.
+    \item Demostrar que el proceso es idempotente, auditable y configurable.
+\end{itemize}
+
+\section{Alcance y distribución del trabajo}
+
+\begin{longtable}{|p{3.4cm}|p{4.1cm}|p{6.9cm}|}
+\hline
+\textbf{Integrante} & \textbf{Fases} & \textbf{Entregables principales}\\
+\hline
+\endhead
+Santiago Nogales & 1. Extracción\newline 2. Diagnóstico y reconstrucción & Inventario técnico, comparación de esquemas, matriz de homologación, esquema canónico y capa BRONZE.\\
+\hline
+Byron Aguilar & 3. Archivos dañados\newline 4. Transformación & Clasificación y recuperación, cuarentena técnica, identificador del viaje, campos derivados, duplicados y viajes sospechosos.\\
+\hline
+Mateo Chanataxi & 5. Calidad\newline 6. Capa GOLD\newline 7. Carga & Reglas R01 a R09, registros rechazados, métricas, tablas analíticas, carga en tablas Delta, consultas de verificación y dashboard.\\
+\hline
+\end{longtable}
+
+Las siete fases comparten el mismo \cod{process_id}. El resultado de cada una queda guardado en el Volume \cod{lakehouse} y es la entrada de la siguiente, por lo que una ejecución interrumpida puede continuar desde la fase en que se detuvo.
+
+\section{Fuentes de datos}
+
+\subsection{Viajes de NYC TLC}
+
+Los datos provienen de la página oficial \textit{TLC Trip Record Data}. Se utilizaron los 11 archivos mínimos indicados en el caso. El equipo los subió a un \textit{Volume} de Databricks, que funciona como repositorio de origen: \cod{/Volumes/workspace/nyc_taxi/archivos}. Ese Volume no se modifica nunca.
+
+\begin{longtable}{|p{7.2cm}|r|r|r|}
+\hline
+\textbf{Archivo} & \textbf{MB} & \textbf{Columnas} & \textbf{Viajes}\\
+\hline
+\endhead
+\cod{yellow_tripdata_2020-01.parquet} & 89,2 & 19 & 6.405.008\\
+\hline
+\cod{yellow_tripdata_2021-01.parquet} & 20,7 & 19 & 1.369.769\\
+\hline
+\cod{yellow_tripdata_2022-01.parquet} & 36,4 & 19 & 2.463.931\\
+\hline
+\cod{yellow_tripdata_2022-02.parquet} & 43,5 & 19 & 2.979.431\\
+\hline
+\cod{yellow_tripdata_2023-01.parquet} & 45,5 & 19 & 3.066.766\\
+\hline
+\cod{yellow_tripdata_2023-02.parquet} & 45,5 & 19 & 2.913.955\\
+\hline
+\cod{yellow_tripdata_2023-03.parquet} & 53,5 & 19 & 3.403.766\\
+\hline
+\cod{yellow_tripdata_2023-04.parquet} & 51,7 & 19 & 3.288.250\\
+\hline
+\cod{green_tripdata_2023-01.parquet} & 1,4 & 20 & 68.211\\
+\hline
+\cod{green_tripdata_2023-02.parquet} & 1,5 & 20 & 64.809\\
+\hline
+\cod{fhvhv_tripdata_2023-01.parquet} & 451,9 & 24 & 18.479.031\\
+\hline
+\textbf{Total: 11 archivos} & \textbf{840,7} & & \textbf{44.502.927}\\
+\hline
+\end{longtable}
+
+\captura[0.82\textwidth]{imagenes/cap_01_databricks_volume.png}{Los 11 archivos Parquet en el Volume de Databricks.}
+
+\subsection{Archivos problemáticos}
+
+Se evaluaron 34 archivos de prueba, que nunca se mezclan con los viajes:
+\begin{itemize}
+    \item \textbf{27 de Apache Parquet Testing}, el repositorio oficial de archivos que reproducen errores reales. Cinco de ellos resultaron legibles con los lectores de Databricks.
+    \item \textbf{7 controles sintéticos} creados por el equipo para representar casos que los archivos anteriores no cubren: archivo vacío, CSV con extensión Parquet, pie de archivo truncado, bloque de filas dañado, columnas faltantes, columnas renombradas y tipos incompatibles.
+\end{itemize}
+
+\section{Arquitectura propuesta}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+ node distance=0.55cm and 0.7cm,
+ vol/.style={draw=verdeComentario,rounded corners,fill=verdeClaro,minimum width=3.4cm,minimum height=1.25cm,align=center,font=\small},
+ cmp/.style={draw=azulESPE,rounded corners,fill=azulClaro,minimum width=3.4cm,minimum height=1.25cm,align=center,font=\small},
+ capa/.style={draw=gray!70,rounded corners,fill=white,minimum width=1.9cm,minimum height=0.75cm,align=center,font=\scriptsize},
+ flecha/.style={-{Stealth[length=2.5mm]},thick}
+]
+\node[vol] (ori) {Volume \texttt{archivos}\\11 Parquet originales};
+\node[cmp,right=1.7cm of ori] (job) {Job de Databricks\\8 tareas encadenadas};
+\node[cmp,below=of job] (spk) {Cómputo serverless\\PySpark + \texttt{src/}};
+\node[capa,right=1.0cm of job,yshift=0.55cm] (raw) {raw}; \node[capa,right=0.2cm of raw] (bro) {bronze};
+\node[capa,below=0.2cm of raw] (sil) {silver}; \node[capa,right=0.2cm of sil] (gol) {gold};
+\node[capa,below=0.2cm of sil] (qua) {quarantine}; \node[capa,right=0.2cm of qua] (aud) {audit};
+\node[draw=verdeComentario,thick,rounded corners,dashed,fit=(raw)(bro)(sil)(gol)(qua)(aud),inner sep=0.25cm,
+      label={[font=\small]above:Volume \texttt{lakehouse}}] (lake) {};
+\node[vol,below=1.0cm of lake] (uc) {Unity Catalog\\6 tablas Delta + bitácora};
+\node[cmp,left=1.0cm of uc] (sql) {SQL warehouse\\consultas obligatorias};
+\node[cmp,below=of sql] (dash) {Dashboard AI/BI\\3 páginas};
+\node[cmp,below=of uc] (nb) {Notebooks 00--05\\resultados y validaciones};
+\draw[flecha] (ori)--node[above,font=\scriptsize]{copia exacta}(job);
+\draw[flecha] (job)--(spk);
+\draw[flecha] (spk.east)--++(0.5,0)|-(lake.west);
+\draw[flecha] (lake)--node[right,font=\scriptsize]{fase 7}(uc);
+\draw[flecha] (uc)--(sql); \draw[flecha] (sql)--(dash); \draw[flecha] (uc)--(nb);
+\node[draw=azulESPE,thick,rounded corners,fit=(ori)(job)(spk)(lake)(uc)(sql)(dash)(nb),inner sep=0.35cm,
+      label={[font=\small\bfseries,text=azulESPE,anchor=south west]north west:Databricks · catálogo \texttt{workspace}, esquema \texttt{nyc\_taxi}}] {};
+\end{tikzpicture}%
+}
+\caption{Arquitectura del proyecto: todo el proceso ocurre dentro de Databricks.}
+\end{figure}
+
+La solución vive completa en Databricks. El Volume \cod{archivos} guarda los originales y no se toca. Un \textit{Job} ejecuta las siete fases en el cómputo \textit{serverless}, con el mismo código PySpark de \cod{src/}, y escribe todas las capas en el Volume \cod{lakehouse}. La fase 7 publica las tablas finales como tablas Delta de Unity Catalog, que se consultan con SQL desde el \textit{SQL warehouse}, los notebooks y un dashboard.
+
+En lugar de PostgreSQL, la base de datos de destino es Unity Catalog con tablas Delta. Cumple el mismo papel: las tablas se consultan con SQL estándar, cada carga es una transacción ACID y la tabla conserva su historial de versiones. No hace falta administrar un servidor de base de datos aparte ni sacar los datos de la plataforma.
+
+El código detecta en qué entorno corre. La versión local, con Docker y PostgreSQL 16, se usó durante el desarrollo y se retiró del repositorio al pasar a Databricks; las diferencias entre los dos entornos se explican donde corresponde.
+
+\subsection{Capas de almacenamiento}
+
+\begin{longtable}{|p{2.9cm}|p{11.4cm}|}
+\hline
+\textbf{Capa} & \textbf{Contenido}\\
+\hline
+\endhead
+\cod{raw} & Copia exacta de los 11 Parquet originales, en \cod{<servicio>/year=AAAA/month=MM/}, y los archivos de prueba en \cod{bad_parquet/}. Todas las capas están en \cod{/Volumes/workspace/nyc_taxi/lakehouse/}.\\
+\hline
+\cod{bronze} & Viajes leídos y reconstruidos bajo el esquema canónico; después, los mismos viajes con los campos derivados y sin duplicados exactos.\\
+\hline
+\cod{silver} & Solo viajes que cumplen las reglas de calidad.\\
+\hline
+\cod{gold} & Tres tablas analíticas para consulta de negocio.\\
+\hline
+\cod{quarantine} & Referencia y evidencia de los archivos dañados, y registros rechazados con su motivo.\\
+\hline
+\cod{audit} & Inventario, diagnóstico de esquemas, métricas de calidad, duplicados y bitácora de cada fase.\\
+\hline
+\end{longtable}
+
+\subsection{Diagrama del flujo ETL}
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+ node distance=1.0cm and 0.75cm,
+ caja/.style={draw=azulESPE,rounded corners,fill=azulClaro,minimum width=3.3cm,minimum height=1.35cm,align=center,font=\small},
+ dato/.style={draw=verdeComentario,rounded corners,fill=verdeClaro,minimum width=3.3cm,minimum height=1.35cm,align=center,font=\small},
+ mal/.style={draw=rojoCadena,rounded corners,fill=naranjaClaro,minimum width=3.3cm,minimum height=1.35cm,align=center,font=\small},
+ flecha/.style={-{Stealth[length=2.5mm]},thick}
+]
+\node[dato] (db) {Databricks\\11 Parquet};
+\node[caja,right=of db] (raw) {1. Extracción\\RAW + inventario};
+\node[caja,right=of raw] (rec) {2. Reconstrucción\\esquema canónico};
+\node[caja,right=of rec] (dan) {3. Archivos\\dañados};
+\node[caja,below=of dan] (tra) {4. Transformación\\44.489.978 viajes};
+\node[caja,left=of tra] (cal) {5. Calidad\\43.930.213 válidos};
+\node[caja,left=of cal] (gol) {6. GOLD\\3 tablas};
+\node[dato,left=of gol] (pg) {7. Tablas Delta\\6 tablas};
+\node[mal,below=of tra] (dup) {Duplicados exactos\\12.949};
+\node[mal,below=of cal] (rej) {Rechazados\\559.765};
+\node[mal,above=of dan] (cua) {Cuarentena\\26 archivos};
+\draw[flecha] (db)--(raw); \draw[flecha] (raw)--(rec); \draw[flecha] (rec)--(dan); \draw[flecha] (dan)--(tra);
+\draw[flecha] (tra)--(cal); \draw[flecha] (cal)--(gol); \draw[flecha] (gol)--(pg);
+\draw[flecha,dashed] (dan)--(cua); \draw[flecha,dashed] (tra)--(dup); \draw[flecha,dashed] (cal)--(rej);
+\end{tikzpicture}%
+}
+\caption{Flujo ETL. Las líneas discontinuas muestran lo que se separa, siempre con su motivo.}
+\end{figure}
+
+\section{Fase 1: extracción de datos}
+
+\subsection{Del repositorio a la capa RAW}
+
+La primera tarea del Job (\cod{src/databricks_volume.py}) copia cada archivo del Volume \cod{archivos} a la capa RAW del Volume \cod{lakehouse}, sin salir de Databricks. Escribe primero en un archivo temporal y solo lo renombra cuando llegaron todos los bytes. Si el archivo ya está completo no se vuelve a copiar. Al final registra el tamaño y la huella SHA-256 de cada archivo.
+
+\captura{imagenes/cap_03_ejecucion.png}{Registro del notebook \texttt{00\_ejecutar\_pipeline}: copia a RAW y duración de cada fase.}
+
+\captura{imagenes/cap_05_raw_sha.png}{Archivos de RAW comparados con el Volume y su huella SHA-256.}
+
+Como segunda comprobación, una consulta SQL con \cod{read_files} cuenta las filas de cada archivo original y el resultado se compara con lo que leyó Spark. Los 11 coinciden.
+
+\captura{imagenes/cap_07_conteos_nube.png}{Filas contadas en Databricks y filas leídas por Spark.}
+
+\captura[0.9\textwidth]{imagenes/graf_01_viajes_archivo.png}{Viajes leídos por archivo (notebook 01).}
+
+\subsection{Inventario técnico}
+
+Spark lee cada archivo de forma individual dentro de su propio control de errores. La tabla \cod{audit_file_inventory} guarda los 14 campos exigidos: \cod{process_id}, \cod{source_system}, \cod{service_type}, \cod{file_name}, \cod{file_path}, \cod{file_size_mb}, \cod{partition_year}, \cod{partition_month}, \cod{read_status}, \cod{record_count}, \cod{column_count}, \cod{schema_hash}, \cod{error_message} y \cod{processed_at}. El \cod{schema_hash} resume nombres y tipos de columnas: dos archivos con el mismo valor tienen el mismo esquema.
+
+\captura{imagenes/cap_06a_inventario.png}{Tabla \texttt{audit\_file\_inventory} de los archivos de viajes: identificación, ruta y tamaño.}
+
+\captura{imagenes/cap_06b_inventario.png}{Tabla \texttt{audit\_file\_inventory}, continuación: partición, estado, conteos, huella del esquema y fecha.}
+
+\subsection{Archivos vacíos, ilegibles o corruptos}
+
+Cada fallo se registra con la etapa en la que ocurrió y la excepción original. La opción \cod{spark.sql.files.ignoreCorruptFiles} permanece en \cod{false}, su valor por defecto: si se activara, Spark omitiría los archivos dañados sin avisar.
+
+\captura{imagenes/cap_08_estados_lectura.png}{Estados de lectura de los 45 archivos y excepciones registradas.}
+
+\captura[0.9\textwidth]{imagenes/graf_02_estado_lectura.png}{Estado de lectura por origen de los 45 archivos (notebook 01).}
+
+\subsection{Lectura de carpetas particionadas}
+
+También se intentó leer cada servicio como una sola carpeta. FHVHV se lee sin problema. En yellow y green, Spark rechaza la lectura porque una misma columna cambia de tipo entre archivos. Este resultado justifica leer y homologar archivo por archivo antes de unirlos; la capa BRONZE resultante sí se lee como una carpeta particionada completa.
+
+\captura{imagenes/cap_09_carpetas.png}{Lectura de carpetas completas por servicio.}
+
+\section{Fase 2: diagnóstico y reconstrucción}
+
+\subsection{Diferencias de esquema}
+
+El esquema real de cada archivo se compara con el esperado, definido en \cod{metadata/expected_schema_*.json}. De 216 comparaciones de columnas, 189 coinciden, 24 tienen un tipo compatible que se amplía sin pérdida (por ejemplo, entero de 32 a 64 bits) y 3 corresponden a una columna renombrada: \cod{airport_fee} aparece como \cod{Airport_fee} desde febrero de 2023.
+
+\captura{imagenes/cap_10_diagnostico.png}{Diagnóstico de columnas. Se muestran las primeras 15 diferencias.}
+
+\captura[0.75\textwidth]{imagenes/graf_03_diagnostico.png}{Resultado de las 216 comparaciones de columnas (notebook 02).}
+
+\subsection{Esquema canónico y matriz de homologación}
+
+El esquema canónico tiene 31 columnas: las 23 mínimas del caso y otras que conservan información útil, como \cod{sales_tax}, \cod{rate_code_id}, \cod{schema_hash} o \cod{recovery_category}. La matriz indica de dónde sale cada columna en cada servicio.
+
+\captura{imagenes/cap_11_matriz.png}{Matriz de homologación de los campos del viaje. Las columnas de linaje se omiten en la imagen.}
+
+\captura[0.5\textwidth]{imagenes/graf_04_disponibilidad.png}{Campos que informa cada servicio; los ausentes quedan en NULL (notebook 02).}
+
+\textbf{Justificación de las reglas de homologación:}
+\begin{itemize}
+    \item \textbf{Fechas.} \cod{tpep_*}, \cod{lpep_*} y \cod{pickup_datetime} representan el mismo instante y pasan a \cod{pickup_datetime} y \cod{dropoff_datetime}.
+    \item \textbf{Tarifa.} En FHVHV, \cod{base_passenger_fare} es la tarifa antes de impuestos y recargos, equivalente a \cod{fare_amount}.
+    \item \textbf{Distancia y propina.} \cod{trip_miles} equivale a \cod{trip_distance} y \cod{tips} a \cod{tip_amount}.
+    \item \textbf{Total en FHVHV.} El archivo no trae un total. El caso sugiere sumar tarifa base, peajes e impuesto; se añadieron el fondo Black Car, los recargos de congestión y aeropuerto y la propina, porque el \cod{total_amount} de yellow y green también incluye recargos y propina. Así los tres servicios son comparables. En el archivo procesado ninguno de esos componentes tiene valores nulos.
+    \item \textbf{Columnas ausentes.} Se completan con un nulo del tipo correcto, nunca con cero: FHVHV no informa pasajeros ni forma de pago, y un cero se confundiría con un dato real.
+\end{itemize}
+
+\subsection{Resultado por archivo}
+
+Los 11 archivos se reconstruyeron sin perder filas y sin valores que no se pudieran convertir. Tres se clasificaron como \cod{RECUPERABLE_SCHEMA_MISMATCH} por la columna renombrada.
+
+\captura{imagenes/cap_12_por_archivo.png}{Categoría, filas de entrada y filas de salida de cada archivo.}
+
+\captura{imagenes/cap_13_bronze.png}{Esquema y viajes por partición de la capa BRONZE unificada.}
+
+\captura[0.9\textwidth]{imagenes/graf_05_bronze.png}{Viajes por partición en la capa BRONZE (notebook 02).}
+
+\section{Fase 3: reconstrucción ante archivos dañados}
+
+\subsection{Estrategia}
+
+Abrir un archivo Parquet solo lee su pie con el esquema. Por eso, leer el esquema no significa haber recuperado los datos. Cada archivo problemático sigue estos pasos:
+
+\begin{enumerate}
+    \item \textbf{Revisión física.} Se comprueba el tamaño y la marca \cod{PAR1} al inicio y al final. Así se detectan archivos vacíos, truncados o de otro formato.
+    \item \textbf{Lectura completa con Spark.} Se cuenta cada columna para obligar a decodificar todos los datos.
+    \item \textbf{Comparación con el propio archivo.} Las filas obtenidas deben coincidir con las que declara el pie del archivo.
+    \item \textbf{Segundo lector.} PyArrow lee por separado cada grupo de filas, en un proceso aislado con tiempo límite. Si un archivo lo hace fallar, el pipeline continúa.
+    \item \textbf{Decisión.} Si ambos lectores coinciden, el archivo es legible. Si solo uno lo acepta, los datos no se pueden certificar y quedan como parcialmente recuperables.
+\end{enumerate}
+
+\begin{lstlisting}[language=Python,caption={Lectura real de todas las columnas (src/corrupt\_file\_recovery.py)}]
+df = spark.read.parquet(to_posix(path))
+out["schema"] = df.schema
+out["stage"] = "SPARK_DATA"
+aggs = [F.count(F.lit(1)).alias("__rows")] + [F.count(F.col(f"`{c}`")).alias(f"c{i}")
+                                              for i, c in enumerate(df.columns)]
+row = df.agg(*aggs).collect()[0]
+out.update(ok=True, rows_decoded=int(row["__rows"]), df=df)
+\end{lstlisting}
+
+\subsection{Clasificación}
+
+\begin{longtable}{|p{5.5cm}|p{7.3cm}|r|}
+\hline
+\textbf{Categoría del caso} & \textbf{Cuándo se asigna} & \textbf{Archivos}\\
+\hline
+\endhead
+\cod{RECUPERABLE_SCHEMA_MISMATCH} & Columnas renombradas o adicionales. & 4\\
+\hline
+\cod{RECUPERABLE_MISSING_COLUMNS} & Faltan columnas; se completan con nulos. & 1\\
+\hline
+\cod{RECUPERABLE_TYPE_CASTING} & Tipos distintos; lo no convertible queda nulo y se guarda la fila original. & 1\\
+\hline
+\cod{PARTIALLY_RECOVERABLE} & Se rescata una parte, o solo un lector lo acepta. & 4\\
+\hline
+\cod{NOT_RECOVERABLE_CORRUPT_METADATA} & Pie o encabezados internos dañados. & 6\\
+\hline
+\cod{NOT_RECOVERABLE_EMPTY_FILE} & Cero bytes o ninguna fila. & 1\\
+\hline
+\cod{NOT_RECOVERABLE_UNSUPPORTED_FORMAT} & No es Parquet, o usa una codificación que no se puede interpretar. & 16\\
+\hline
+\end{longtable}
+
+Otros 12 archivos no presentan problemas: 8 de viajes con esquema correcto y 4 de prueba legibles.
+
+\captura{imagenes/cap_14_clasificacion.png}{Clasificación y resultado de los 45 archivos evaluados.}
+
+\captura[0.9\textwidth]{imagenes/graf_06_clasificacion.png}{Clasificación de los 45 archivos evaluados (notebook 02).}
+
+\subsection{Cuarentena}
+
+\textbf{Por qué se necesita.} Ante un archivo que no se puede leer bien había tres caminos, y los tres eran inaceptables. Dejar que el error se propague detiene el pipeline completo por un solo archivo. Aceptarlo porque abrió sin error deja pasar datos incompletos: un archivo de prueba se abre sin excepción y entrega 0 de sus 25 filas. Borrarlo elimina la evidencia y nadie puede pedir el archivo correcto a la fuente. Por eso se aplicó una cuarentena: cada archivo se evalúa en su propio bloque de control de errores, de modo que un fallo no afecta a los demás, y lo que no se puede certificar se aparta con toda su evidencia.
+
+\textbf{Cómo se decide.} Cada archivo pasa por cinco controles en orden y se detiene en el primero que falla. La regla de certificación es estricta: un archivo solo se acepta si dos lectores independientes lo leen y entregan exactamente las filas que declara su pie. La tabla muestra cada control, el caso real que detuvo y cuántos de los 26 archivos en cuarentena se detuvieron allí.
+
+\reservar{10\baselineskip}
+\begin{longtable}{|p{2.6cm}|p{4.6cm}|p{5.6cm}|r|}
+\hline
+\textbf{Control} & \textbf{Qué se comprueba} & \textbf{Caso real detenido} & \textbf{Arch.}\\
+\hline
+\endhead
+1. Revisión física & Tamaño y marca \cod{PAR1} al inicio y al final, sin abrir el archivo con Spark. & Un archivo de 0 bytes, un CSV renombrado como Parquet y uno al que le falta el pie. & 3\\
+\hline
+2. Pie y esquema & Spark lee el pie del archivo, donde están el esquema y el número de filas. & Un bloque legible y otro dañado: solo se obtienen 2 de 5 filas. & 2\\
+\hline
+3. Decodificación & Spark decodifica todas las columnas y las filas obtenidas se comparan con las que declara el pie. & Spark abre el archivo sin error, pero devuelve 0 de 25 filas (pérdida silenciosa). & 6\\
+\hline
+4. Segundo lector & PyArrow lee cada bloque por separado, en un proceso aislado con tiempo límite; ambos lectores deben coincidir. & Spark lee 52 filas y PyArrow rechaza el archivo: con lectores en desacuerdo, los datos no se pueden certificar. & 1\\
+\hline
+5. Interpretación & Los valores deben poder interpretarse, no solo leerse como bytes. & Codificación VARIANT: Spark entrega los bytes, pero no se pueden interpretar ni validar como columnas. & 14\\
+\hline
+\end{longtable}
+
+De los 26 archivos, 22 son de Apache Parquet Testing y 4 son controles sintéticos. Por categoría, 15 tienen formato no soportado, 5 metadatos dañados, 5 son parcialmente recuperables y 1 está vacío.
+
+\textbf{Diferencias con la versión local.} Databricks lee Parquet con su propio lector y usa PyArrow 14, mientras que la versión local usaba Spark 3.5.3 de código abierto y un PyArrow más reciente. La regla de decisión es la misma, pero cuatro archivos de prueba se comportan distinto con cada lector:
+
+\reservar{8\baselineskip}
+\begin{longtable}{|p{4.6cm}|p{4.7cm}|p{4.9cm}|}
+\hline
+\textbf{Archivo} & \textbf{Local (Docker)} & \textbf{Databricks}\\
+\hline
+\endhead
+\cod{nation.dict-malformed} & Spark falla; solo PyArrow lee las 25 filas: cuarentena. & Los dos lectores leen las 25 filas: se certifica y no va a cuarentena.\\
+\hline
+\cod{ARROW-GH-45185} & Spark lee 5 filas y PyArrow lo rechaza (control 4). & Spark falla y PyArrow lee 5 filas (control 3).\\
+\hline
+\cod{ARROW-RS-GH-11261-FLBA-DICT} & Spark no soporta la codificación (control 3). & Spark lee 52 filas y PyArrow lo rechaza (control 4).\\
+\hline
+\cod{ARROW-RS-GH-6229-LEVELS} & Ningún lector recupera filas. & PyArrow recupera 1 fila; sigue en cuarentena.\\
+\hline
+\end{longtable}
+
+Por eso en Databricks quedan 26 archivos en cuarentena y no 27. La diferencia confirma por qué se exigen dos lectores: el mismo archivo dañado puede engañar a un lector y no al otro.
+
+\textbf{Qué se guarda y para qué.} El registro de cuarentena tiene una fila por archivo con estos datos:
+\begin{itemize}
+    \item \textbf{Referencia y SHA-256:} prueban que se trata del mismo archivo que está en RAW.
+    \item \textbf{Etapa del fallo y excepción capturada:} dicen en cuál de los cinco controles falló y con qué error exacto.
+    \item \textbf{Filas esperadas y rescatadas:} miden cuánto se perdió.
+    \item \textbf{Motivo y acción recomendada:} explican la decisión y qué debe hacer el responsable. Por ejemplo, para metadatos dañados se recomienda solicitar el reenvío del archivo original a la fuente; para un formato no soportado, verificar el formato real con la fuente o usar un lector compatible.
+    \item \textbf{Fecha de procesamiento y archivo de evidencia:} un JSON con lo que respondió cada lector, para revisar el caso sin volver a ejecutarlo.
+\end{itemize}
+
+\textbf{Decisiones tomadas.}
+\begin{itemize}
+    \item \textbf{El original no se mueve ni se copia.} RAW es intocable: la cuarentena guarda una referencia. Así cualquier ejecución se puede repetir y comparar.
+    \item \textbf{Los archivos parciales también van a cuarentena.} Del control con un bloque dañado se rescatan 200 de 300 filas y Spark las verifica, pero un archivo incompleto no puede pasar como si estuviera completo.
+    \item \textbf{Los recuperables no van a cuarentena.} Los 6 archivos con columnas renombradas, faltantes o de otro tipo se corrigen con reglas documentadas, porque su contenido sí se puede certificar.
+    \item \textbf{Los archivos de prueba nunca se mezclan con los viajes}, ni siquiera los que resultaron legibles.
+\end{itemize}
+
+La misma idea se aplica a los viajes: los que incumplen una regla de calidad no se borran, sino que quedan en \cod{quality_rejected_records} con su motivo (sección de la fase 5), y los duplicados exactos se guardan en \cod{audit/}.
+
+\captura{imagenes/cap_15_cuarentena.png}{Registro de cuarentena. Se muestran los primeros 9 de 26 archivos.}
+
+\captura[0.55\textwidth]{imagenes/graf_07_destino_archivos.png}{Destino de los 45 archivos evaluados (notebook 02).}
+
+\subsection{Dos casos que explican la estrategia}
+
+\textbf{Pérdida silenciosa.} Spark abre \cod{ARROW-RS-GH-6229-DICTHEADER.parquet} sin ningún error, pero devuelve 0 de las 25 filas que declara el archivo. Un control que solo revisara excepciones lo habría dado por bueno.
+
+\textbf{Recuperación parcial.} En el control \cod{SYNTH_partial_row_groups.parquet} se dañó a propósito el segundo de tres bloques. Spark no puede leerlo completo; leyendo bloque por bloque se rescatan 200 de 300 filas.
+
+\captura{imagenes/cap_15b_evidencias.png}{Evidencia de la pérdida silenciosa y de la recuperación parcial.}
+
+\subsection{Tipos de error que se distinguen}
+
+\begin{longtable}{|p{3.6cm}|p{5.3cm}|p{5.4cm}|}
+\hline
+\textbf{Tipo de error} & \textbf{Ejemplo} & \textbf{Tratamiento}\\
+\hline
+\endhead
+De esquema & \cod{Airport_fee} en lugar de \cod{airport_fee} & Se homologa y continúa.\\
+\hline
+Físico de archivo & Pie truncado, encabezado dañado & Cuarentena de archivos.\\
+\hline
+De calidad de negocio & Distancia cero, importe negativo & Registro rechazado en la fase 5.\\
+\hline
+\end{longtable}
+
+\section{Fase 4: transformación de datos}
+
+\subsection{Campos derivados}
+
+\begin{align*}
+\text{duración (min)} &= \frac{\text{llegada}-\text{recogida}}{60\ \text{s}}, &
+\text{velocidad (mph)} &= \frac{\text{distancia}}{\text{duración}/60},\\[4pt]
+\text{tarifa por milla} &= \frac{\text{fare\_amount}}{\text{trip\_distance}}, &
+\text{propina (\%)} &= \frac{\text{tip\_amount}}{\text{fare\_amount}}\times 100.
+\end{align*}
+
+Cuando una operación no está definida, por ejemplo con distancia cero, el resultado es nulo. También se calculan \cod{is_airport_trip} (origen o destino en las zonas 1, 132 o 138: Newark, JFK y LaGuardia), \cod{is_suspicious_trip} y \cod{processing_date}. Se identificaron 3.686.626 viajes de aeropuerto.
+
+\subsection{Identificador del viaje}
+
+El \cod{trip_id} es una huella SHA-256 de 22 campos del viaje. No depende de la fecha de ejecución ni del nombre del archivo, de modo que el mismo viaje obtiene siempre el mismo identificador.
+
+\begin{lstlisting}[language=Python,caption={Identificador determinista (src/transformations.py)}]
+parts = [F.unix_micros(F.col(c)).alias(c) if c in TIMESTAMP_COLUMNS else F.col(c)
+         for c in TRIP_KEY_COLUMNS]
+payload = F.to_json(F.struct(*parts), {"ignoreNullFields": "false"})
+return df.withColumn("trip_id", F.sha2(payload, 256))
+\end{lstlisting}
+
+\subsection{Duplicados técnicos}
+
+Dos filas con el mismo \cod{trip_id} son iguales en todos los campos del viaje. Se conserva una y las demás se guardan en \cod{audit/} con el motivo. Se eliminaron \textbf{12.949 duplicados}, todos del archivo \cod{yellow_tripdata_2020-01.parquet}. Otros 291.650 viajes comparten servicio, proveedor, horas y zonas pero difieren en algún valor, así que se conservan y se marcan como posibles duplicados.
+
+\captura{imagenes/cap_16_transformacion.png}{Conciliación de la fase 4 y ejemplo de los campos derivados.}
+
+\captura[0.9\textwidth]{imagenes/graf_08_conciliacion.png}{Conciliación de la transformación por servicio (notebook 03).}
+
+\subsection{Viajes sospechosos}
+
+Se aplican las nueve condiciones del caso y se guarda el motivo. Hay 596.450 viajes sospechosos. Marcar no es rechazar: por ejemplo, una propina mayor que la tarifa es poco común, pero posible.
+
+\captura{imagenes/cap_17_sospechosos.png}{Viajes sospechosos por motivo. Un viaje puede tener varios.}
+
+\captura[0.9\textwidth]{imagenes/graf_09_sospechosos.png}{Viajes sospechosos por motivo y servicio, en escala logarítmica (notebook 03).}
+
+\section{Fase 5: validación de calidad}
+
+\subsection{Reglas de calidad}
+
+Las reglas y sus límites están en \cod{metadata/business_rules.json}, fuera del código.
+
+\begin{longtable}{|p{5.1cm}|p{6.5cm}|r|}
+\hline
+\textbf{Regla} & \textbf{Condición de rechazo} & \textbf{Viajes}\\
+\hline
+\endhead
+\cod{R01_NULL_CRITICO} & Falta fecha, zona, distancia o total & 0\\
+\hline
+\cod{R02_FECHA_INVERTIDA} & La recogida es posterior a la llegada & 9.276\\
+\hline
+\cod{R03_FECHA_FUTURA} & La recogida está en el futuro & 0\\
+\hline
+\cod{R04_FUERA_DE_PARTICION} & El mes real no coincide con el del archivo & 769\\
+\hline
+\cod{R05_MONTO_NEGATIVO} & Tarifa, total o propina menor que cero & 178.756\\
+\hline
+\cod{R06_DISTANCIA_INVALIDA} & Distancia menor o igual a cero & 336.836\\
+\hline
+\cod{R07_DURACION_INVALIDA} & Duración menor o igual a cero, o mayor a 480 min & 54.867\\
+\hline
+\cod{R08_VELOCIDAD_IRREAL} & Más de 100 mph & 20.537\\
+\hline
+\cod{R09_DUPLICADO_TECNICO} & \cod{trip_id} repetido & 12.949\\
+\hline
+\end{longtable}
+
+Un viaje puede incumplir varias reglas. Por eso la suma de la tabla es mayor que los 559.765 viajes rechazados por R01 a R08.
+
+\captura{imagenes/cap_18_reglas.png}{Reglas configuradas y viajes que las incumplen.}
+
+\captura[0.9\textwidth]{imagenes/graf_10_reglas.png}{Viajes que incumplen cada regla (notebook 03).}
+
+\subsection{Registros rechazados}
+
+La tabla \cod{quality_rejected_records} tiene una fila por cada incumplimiento: 779.316 en total. Guarda la etapa, la regla, la columna, el valor original en JSON, la razón técnica y la razón de negocio.
+
+
+\subsection{Métricas de calidad}
+
+La tabla \cod{quality_metrics_summary} resume la calidad por servicio, año y mes. El proceso se detiene si los válidos y los rechazados no suman la entrada.
+
+\captura{imagenes/cap_19_metricas.png}{Conciliación y métricas de calidad por servicio, año y mes.}
+
+\captura[0.9\textwidth]{imagenes/graf_11_calidad_periodo.png}{Porcentaje de calidad por servicio y periodo frente al mínimo configurado (notebook 03).}
+
+\subsection{Valores atípicos}
+
+Además de los límites fijos, se calculó el rango intercuartil (IQR) de cinco variables por servicio. Se considera atípico lo que queda fuera de $[Q_1-3\,IQR,\ Q_3+3\,IQR]$. Este análisis es informativo: un viaje largo puede ser real, así que no se rechaza solo por ser poco común.
+
+\captura{imagenes/cap_20_outliers.png}{Valores atípicos por servicio y variable.}
+
+\captura[0.9\textwidth]{imagenes/graf_12_atipicos.png}{Porcentaje de valores atípicos por variable y servicio (notebook 03).}
+
+\section{Fase 6: capa GOLD}
+
+\begin{longtable}{|p{5.0cm}|p{6.6cm}|r|}
+\hline
+\textbf{Tabla} & \textbf{Granularidad} & \textbf{Filas}\\
+\hline
+\endhead
+\cod{gold_trips_clean} & Un viaje válido & 43.930.213\\
+\hline
+\cod{gold_daily_revenue} & Un servicio y un día & 385\\
+\hline
+\cod{gold_location_performance} & Un servicio, zona de origen y zona de destino & 108.346\\
+\hline
+\end{longtable}
+
+\captura{imagenes/cap_21_gold.png}{Filas de las tres tablas GOLD y primeras filas de \texttt{gold\_daily\_revenue}.}
+
+\captura[0.9\textwidth]{imagenes/graf_13_serie_enero.png}{Viajes e ingresos diarios de enero de 2023 en \texttt{gold\_daily\_revenue} (notebook 03).}
+
+\captura[0.9\textwidth]{imagenes/graf_14_rutas.png}{Rutas con mayores ingresos en \texttt{gold\_location\_performance} (notebook 03).}
+
+\captura[0.9\textwidth]{imagenes/graf_15_capas.png}{Viajes en cada capa de la arquitectura (notebook 03).}
+
+\section{Fase 7: carga en tablas Delta}
+
+\subsection{Tablas en destino}
+
+Spark publica las seis tablas obligatorias como tablas Delta en el catálogo \cod{workspace}, esquema \cod{nyc_taxi} (\cod{src/load_delta.py}). Una séptima, \cod{etl_run_log}, guarda la bitácora de las cargas. Cada tabla se reemplaza completa en una sola transacción, así que una consulta nunca ve una carga a medias. Las filas de cada tabla coinciden con las de su archivo Parquet de origen.
+
+\captura{imagenes/cap_23_tablas_delta.png}{Filas en las tablas Delta y en los archivos Parquet de origen.}
+
+\captura[0.9\textwidth]{imagenes/graf_16_filas_delta.png}{Filas cargadas en cada tabla Delta (notebook 04).}
+
+Delta no obliga claves primarias como PostgreSQL. Por eso la carga comprueba que \cod{trip_id} no se repite ni es nulo y, si falla, se detiene. En lugar del índice por servicio y fecha, \cod{gold_trips_clean} se particiona por \cod{service_type} y se ordena con \texttt{OPTIMIZE ... ZORDER BY (pickup\_datetime)}, lo que permite saltar archivos completos al filtrar por fecha.
+
+\captura{imagenes/cap_27_claves.png}{Comprobación de la clave única y detalle físico de \texttt{gold\_trips\_clean}.}
+
+\subsection{Consultas de verificación obligatorias}
+
+\textbf{Consulta 1. Viajes e ingresos por servicio.}
+\captura[0.58\textwidth]{imagenes/cap_25a_consulta1.png}{Resultado de la primera consulta obligatoria.}
+
+\captura[0.9\textwidth]{imagenes/graf_17_consulta1.png}{Viajes válidos e ingresos por servicio según la primera consulta (notebook 04).}
+
+\textbf{Consulta 2. Métricas de calidad por servicio, año y mes.}
+\captura[0.92\textwidth]{imagenes/cap_25b_consulta2.png}{Resultado de la segunda consulta obligatoria.}
+
+\textbf{Consulta 3. Las 20 rutas con mayores ingresos.} Las zonas 132 (JFK) y 138 (LaGuardia) aparecen en la mayoría: los viajes de aeropuerto concentran las rutas de mayor ingreso.
+\captura[0.86\textwidth]{imagenes/cap_25c_consulta3.png}{Resultado de la tercera consulta obligatoria.}
+
+\subsection{Orquestación con un Job}
+
+El Job \texttt{ETL NYC Taxi - pipeline completo} encadena ocho tareas en el cómputo \textit{serverless}: una tarea inicial fija el \cod{process_id} y lo comparte con las demás, y luego viene una tarea por fase, desde la copia a RAW hasta la carga en tablas Delta. Cada tarea empieza solo si la anterior terminó bien; si una falla, se puede reparar y continuar desde ella. El parámetro \cod{process_id} permite repetir una ejecución sobre el mismo identificador sin duplicar datos.
+
+\captura{imagenes/cap_40_job.png}{Job de Databricks: las ocho tareas en verde en las tres ejecuciones (la última, de 12 min 58 s, con el código final).}
+
+\subsection{Dashboard}
+
+El dashboard \texttt{ETL NYC Taxi - Calidad y resultados} consulta directamente las tablas Delta y el registro de cuarentena. Tiene tres páginas: un resumen con los indicadores principales y los ingresos por servicio, día y ruta; la calidad por regla y por periodo; y el destino de los archivos evaluados, con la cuarentena por control y la bitácora de cargas.
+
+\captura{imagenes/cap_41_dashboard.png}{Dashboard de Databricks, página de resumen: indicadores principales y viajes e ingresos por servicio.}
+
+\captura{imagenes/cap_41b_rutas.png}{Dashboard de Databricks: las 15 rutas con más ingresos.}
+
+\section{Idempotencia, auditoría y escalabilidad}
+
+\textbf{Idempotente.} Cada fase reemplaza las salidas de su \cod{process_id} y la carga reemplaza cada tabla completa. Para demostrarlo se repitió la carga con los datos reales: las filas y la suma de control de las seis tablas quedaron iguales. La suma de control se calcula en \cod{DECIMAL}: sumar 44 millones de importes \cod{double} en paralelo depende del orden en que terminan las tareas y llegó a variar en un centavo, aunque los datos fueran idénticos.
+
+\captura{imagenes/cap_26_idempotencia.png}{Bitácora de las dos cargas. La segunda confirma que el resultado es el mismo.}
+
+\textbf{Auditable.} Cada ejecución genera un \cod{process_id} único, presente en los datos, el inventario, la cuarentena y la bitácora. Cada viaje conserva el archivo de origen y la fecha de ingesta.
+
+\textbf{Configurable.} Los archivos, rutas, límites y destino están en \cod{config/etl_config_databricks.yaml} y \cod{metadata/business_rules.json}. Dentro de Databricks no se usan contraseñas: el Job y los notebooks trabajan con la identidad del usuario y los permisos de Unity Catalog.
+
+\textbf{Escalable.} El trabajo está dividido en particiones por servicio, año y mes, y la transformación avanza servicio por servicio. El cómputo \textit{serverless} asigna los recursos según la carga, sin configurar un clúster. Las siete fases tardaron 11,5 minutos en Databricks frente a unos 32 en el equipo local.
+
+\section{Decisiones de optimización en Spark}
+
+\begin{longtable}{|p{4.1cm}|p{10.2cm}|}
+\hline
+\textbf{Técnica} & \textbf{Aplicación y motivo}\\
+\hline
+\endhead
+Esquema explícito & Los tipos salen del esquema canónico y se convierten con control de errores; no se depende de la inferencia.\\
+\hline
+Lectura selectiva de columnas & Cada consulta lee solo las columnas que usa.\\
+\hline
+\textit{Predicate pushdown} & Los filtros se aplican al leer el Parquet y descartan bloques completos. Los datos se ordenan por fecha al escribir BRONZE para aprovecharlo.\\
+\hline
+\textit{Partition pruning} & Filtrar por servicio, año y mes abre solo esas carpetas.\\
+\hline
+Escritura particionada & Todas las capas se guardan por servicio, año y mes.\\
+\hline
+Control de archivos pequeños & Se calcula cuántos archivos necesita cada partición, con un máximo de 2 millones de filas: 29 archivos para 44,5 millones de viajes.\\
+\hline
+Persistencia & En la versión local, el resultado de la transformación se guarda en memoria y disco porque alimenta tres salidas. El cómputo \textit{serverless} no admite \cod{persist()} y administra la caché por su cuenta.\\
+\hline
+Ejecución adaptativa (AQE) & Spark reagrupa las particiones pequeñas durante la ejecución.\\
+\hline
+Organización de la tabla final & \cod{gold_trips_clean} se particiona por servicio y se ordena por fecha con \cod{ZORDER}.\\
+\hline
+\end{longtable}
+
+El plan físico confirma las tres primeras técnicas de lectura: \cod{PartitionFilters} contiene servicio, año y mes; \cod{PushedFilters}, la condición de distancia; y \cod{ReadSchema}, solo tres columnas.
+
+\captura{imagenes/cap_22_explain.png}{Plan físico obtenido con \texttt{explain()}.}
+
+En la versión local con PostgreSQL, la carga fue lo que más mejoró al medir: mantener los índices durante la inserción tomaba 18,3 minutos y crearlos al final la dejó en 6,7. En Databricks la carga en tablas Delta, con la comprobación de la clave y el \cod{ZORDER}, tomó 1,4 minutos.
+
+\section{Problemas encontrados y soluciones}
+
+\begin{longtable}{|p{5.6cm}|p{8.7cm}|}
+\hline
+\textbf{Problema} & \textbf{Solución}\\
+\hline
+\endhead
+Spark no puede leer juntos los archivos de yellow ni los de green. & Lectura individual, homologación al esquema canónico y unión posterior.\\
+\hline
+Un archivo dañado se abre sin error y devuelve 0 de 25 filas. & Comparar siempre las filas leídas con las que declara el archivo.\\
+\hline
+Algunos archivos de prueba se crearon porque hacían fallar a otros lectores. & Ejecutar el segundo lector en un proceso aparte con tiempo límite.\\
+\hline
+La transformación agotaba la memoria con 4 GB para Spark. & Asignar 8 GB y procesar un servicio a la vez.\\
+\hline
+Sin duplicados, Spark no escribía archivos y la lectura posterior fallaba. & Guardar una salida vacía que conserva el esquema, con una prueba que cubre el caso.\\
+\hline
+Una primera versión consultaba tablas de Databricks y convertía los lotes con Pandas. & Se descartó: los Parquet originales se copian a RAW y Spark los lee directamente.\\
+\hline
+Cargar 43,9 millones de filas con índices activos era muy lento (versión local). & Crear la clave primaria y el índice al final de la carga.\\
+\hline
+El cómputo \textit{serverless} no permite \cod{persist()}, \cod{sparkContext} ni varias opciones de sesión. & El código detecta Databricks y omite esas llamadas; las opciones de escritura se indican en cada escritura.\\
+\hline
+Los notebooks fallaban en Databricks al dar formato a las tablas de validación. & Instalar \cod{jinja2} al inicio de cada notebook y usar la función de pandas compatible con su versión.\\
+\hline
+Al repetir la carga, la suma de control variaba en un centavo. & Calcularla en \cod{DECIMAL}, que no depende del orden de la suma.\\
+\hline
+\end{longtable}
+
+\section{Pruebas}
+
+Las pruebas automáticas cubren la recuperación de archivos, las transformaciones, las reglas de calidad y GOLD, y la copia desde el Volume de origen. En Databricks las ejecuta el notebook \cod{06_pruebas} con \cod{pytest}, en el mismo cómputo \textit{serverless}: \textbf{las 82 pruebas pasan}. Tres de ellas esperan el resultado del lector de Databricks en los archivos de Apache que cambian de categoría (ver la sección de cuarentena). Durante el desarrollo local pasaban 88, incluidas las de integración sobre una muestra sintética que ya no forma parte del repositorio. Además, los cinco notebooks se ejecutaron completos en Databricks y sus tablas de validación suman 33 de 33 comprobaciones correctas.
+
+\captura{imagenes/cap_33_pruebas.png}{Pruebas automáticas en Databricks (notebook \texttt{06\_pruebas}; resumen de la salida, sin los avisos de librerías).}
+
+\section{Resultados obtenidos}
+
+\captura{imagenes/cap_28_resumen.png}{Resumen de la ejecución.}
+
+\captura[0.9\textwidth]{imagenes/graf_18_composicion.png}{Composición de los 44.502.927 viajes leídos (notebook 05).}
+
+\begin{longtable}{|l|r|r|r|r|}
+\hline
+\textbf{Concepto} & \textbf{Yellow} & \textbf{Green} & \textbf{FHVHV} & \textbf{Total}\\
+\hline
+\endhead
+Viajes leídos & 25.890.876 & 133.020 & 18.479.031 & 44.502.927\\
+\hline
+Duplicados exactos & 12.949 & 0 & 0 & 12.949\\
+\hline
+Rechazados (R01--R08) & 535.677 & 7.215 & 16.873 & 559.765\\
+\hline
+Válidos & 25.342.250 & 125.805 & 18.462.158 & 43.930.213\\
+\hline
+Calidad & 97,88 \% & 94,58 \% & 99,91 \% & 98,71 \%\\
+\hline
+\end{longtable}
+
+\[
+43.930.213 + 559.765 + 12.949 = 44.502.927
+\]
+
+FHVHV tiene la mejor calidad y green la más baja, sobre todo por viajes con distancia cero.
+
+\captura{imagenes/cap_29_calidad_servicio.png}{Calidad por servicio y periodos con menor calidad.}
+
+\captura[0.9\textwidth]{imagenes/graf_19_calidad_servicio.png}{Proporción de válidos y rechazados por servicio (notebook 05).}
+
+\captura{imagenes/cap_30_motivos.png}{Viajes rechazados por regla y servicio.}
+
+\captura[0.9\textwidth]{imagenes/graf_20_motivos.png}{Viajes rechazados por regla y servicio (notebook 05).}
+
+\subsection{Efecto de la validación}
+
+Los registros erróneos son pocos, pero cambian los resultados. En green, la distancia media baja de 10,83 a 2,86 millas al quitarlos, porque había viajes con distancias imposibles, de hasta 178.920 millas. En yellow baja de 4,08 a 3,23. Un informe hecho sin validar habría mostrado viajes de green casi cuatro veces más largos que los reales.
+
+\captura{imagenes/cap_31_efecto.png}{Indicadores con todos los viajes y solo con los válidos.}
+
+\captura[0.9\textwidth]{imagenes/graf_21_efecto.png}{Distancia y duración medias con y sin validación (notebook 05).}
+
+\subsection{Tiempos medidos}
+
+\begin{center}
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Fases} & \textbf{Minutos}\\
+\hline
+1 y 2. Extracción y reconstrucción & 2,9\\
+\hline
+3. Archivos dañados & 1,6\\
+\hline
+4. Transformación & 4,1\\
+\hline
+5. Calidad & 1,1\\
+\hline
+6. GOLD & 0,5\\
+\hline
+7. Carga en tablas Delta y consultas & 1,4\\
+\hline
+\textbf{Total} & \textbf{11,5}\\
+\hline
+\end{tabular}
+\end{center}
+
+Tiempos medidos en el cómputo \textit{serverless} de Databricks. El total sale de los 691 segundos medidos; por el redondeo, sumar la columna da 11,6. La copia a RAW, dentro de Databricks, tomó menos de 10 segundos. En el equipo local con Docker, Spark \cod{local[8]} y 8 GB, las mismas fases tardaban unos 32 minutos.
+
+
+
+\captura[0.75\textwidth]{imagenes/graf_22_tiempos.png}{Duración de cada paso medida por el notebook 00 (notebook 05).}
+
+\captura[0.96\textwidth]{imagenes/cap_37_validaciones.png}{Validaciones globales del notebook 05.}
+
+\section{Despliegue y ejecución}
+
+El código, los notebooks y este informe están en el repositorio \url{https://github.com/Raxii/etl-nyc-taxi-pyspark}. Los datos no se suben al repositorio. En Databricks, todo el proyecto está en la carpeta \cod{ETL_NYC_Taxi} del usuario:
+
+\reservar{8\baselineskip}
+\begin{longtable}{|p{4.6cm}|p{9.7cm}|}
+\hline
+\textbf{Elemento} & \textbf{Contenido y uso}\\
+\hline
+\endhead
+\cod{proyecto/} & El código de \cod{src/}, las fases, la configuración, los metadatos y las consultas SQL.\\
+\hline
+\cod{notebooks/00_ejecutar_pipeline} & Ejecuta todas las fases (\texttt{paso = todo}) o una sola; también lo usan las tareas del Job.\\
+\hline
+\cod{notebooks/01} a \cod{05} & Los cinco notebooks del caso, guardados con sus resultados.\\
+\hline
+\cod{notebooks/06_pruebas} & Ejecuta las pruebas automáticas (\cod{pytest}) en el mismo cómputo.\\
+\hline
+Job \texttt{ETL NYC Taxi - pipeline completo} & Las siete fases encadenadas en el cómputo \textit{serverless}.\\
+\hline
+Dashboard \texttt{ETL NYC Taxi - Calidad y resultados} & Indicadores, calidad y cuarentena sobre las tablas Delta.\\
+\hline
+\cod{workspace.nyc_taxi} & Las seis tablas Delta y la bitácora \cod{etl_run_log}.\\
+\hline
+\cod{/Volumes/workspace/nyc_taxi/lakehouse} & Capas raw, bronze, silver, gold, quarantine y audit, y los registros de cada ejecución.\\
+\hline
+\end{longtable}
+
+Para ejecutar todo se usa el botón \textit{Run now} del Job, o se abre \cod{00_ejecutar_pipeline} y se ejecuta con \textit{Run all}. Para continuar una ejecución interrumpida se indica su \cod{process_id} y el paso desde el que se quiere seguir.
+
+Cada notebook alterna celdas de explicación y de código: abre con una ficha de la fase (entrada, salida y módulos usados), el objetivo y el contenido; antes de cada bloque indica el problema, la acción y el resultado esperado; después de cada resultado importante explica cómo interpretarlo, y termina con una tabla de validaciones y las conclusiones de la fase. Por defecto presentan los resultados guardados; con el parámetro \texttt{ejecutar = si} vuelven a procesar su parte.
+
+\captura[0.8\textwidth]{imagenes/cap_42_notebook.png}{Notebook 02 ejecutado en Databricks (exportación con resultados): clasificación de los 45 archivos evaluados.}
+
+El archivo \cod{README.md} del repositorio explica cómo montar el proyecto en otro \textit{workspace} de Databricks: qué carpetas subir, qué Volumes crear y cómo lanzar el Job.
+
+\section{Cumplimiento de los requisitos del caso}
+
+\small
+\begin{longtable}{|p{7.4cm}|p{6.9cm}|}
+\hline
+\textbf{Requisito} & \textbf{Dónde se cumple}\\
+\hline
+\endhead
+Uso de PySpark como motor principal & Todas las fases. Pandas solo guarda registros pequeños y muestra tablas.\\
+\hline
+Lectura real de archivos Parquet & Fase 1\\
+\hline
+Manejo de archivos corruptos & Fase 3 y cuarentena\\
+\hline
+Comparación de esquemas y esquema canónico & Fase 2\\
+\hline
+Unificación de múltiples fuentes & BRONZE unificado, fase 2\\
+\hline
+Capas raw, bronze, silver, gold, quarantine y audit & Arquitectura\\
+\hline
+Generación de logs y métricas de calidad & Bitácora por fase y fase 5\\
+\hline
+Separación de registros válidos e inválidos & Fase 5\\
+\hline
+Carga en base de datos y consultas SQL & Fase 7: tablas Delta en Unity Catalog\\
+\hline
+Al menos cinco técnicas de optimización & Nueve, en la sección de optimización\\
+\hline
+Ejecución repetible, parámetros externos y \cod{process_id} único & Sección de idempotencia\\
+\hline
+Conclusiones y reflexión & Secciones finales\\
+\hline
+\end{longtable}
+\normalsize
+
+\section{Limitaciones}
+
+\begin{itemize}
+    \item \textbf{Importes sin máximo.} Las reglas rechazan importes negativos, pero el caso no define un tope. Tres viajes válidos superan los 2.000 dólares; uno de 3,3 millas figura con 401.095,62. El análisis de valores atípicos los señala. El equipo decidió conservarlos para no descartar datos con un límite propio, por lo que conviene revisarlos antes de usar promedios de ingresos.
+    \item \textbf{Importes negativos.} Se rechazan según el caso, aunque algunos pueden ser devoluciones legítimas.
+    \item \textbf{Porcentaje de propina.} Se calcula sobre la tarifa. Puede cambiarse al total desde la configuración.
+    \item \textbf{Duplicados.} Dos viajes distintos con los 22 campos iguales se tratarían como uno.
+    \item \textbf{Recuperación física.} Que un bloque se pueda leer no garantiza que sus valores sean correctos; por eso lo parcialmente recuperado no se une a los viajes.
+    \item \textbf{Cómputo administrado.} En \textit{serverless} no se elige el tamaño del clúster y los tiempos pueden variar entre ejecuciones.
+    \item \textbf{Lectores distintos.} El número de archivos de prueba en cuarentena depende de los lectores disponibles: 26 en Databricks y 27 en la versión local.
+\end{itemize}
+
+\section{Conclusiones}
+
+\begin{enumerate}
+    \item El pipeline procesó los 11 archivos del caso y explicó el destino de cada uno de los 44.502.927 viajes: 43.930.213 válidos, 559.765 rechazados y 12.949 duplicados.
+    \item Leer el esquema de un archivo no demuestra que sus datos estén completos. La comparación con las filas declaradas detectó una pérdida que Spark no informa.
+    \item Las diferencias de esquema aparecen incluso dentro de un mismo servicio. El esquema canónico permitió unir los archivos sin perder filas ni inventar valores.
+    \item Aislar cada archivo permitió continuar aunque 26 de los archivos de prueba terminaran en cuarentena, todos con su evidencia.
+    \item El mismo código corrió en Docker y en Databricks y dio las mismas cifras para los 44.502.927 viajes. En Databricks las siete fases tardaron 11,5 minutos frente a unos 32 en el equipo local.
+    \item Una fracción pequeña de registros inválidos distorsiona los resultados: en green, la distancia media era casi cuatro veces la real.
+    \item El proceso es repetible. Volver a cargar los datos reales dejó las mismas filas y la misma suma de control en las seis tablas Delta.
+    \item Las mejoras con mayor efecto salieron de medir: procesar por servicio resolvió la memoria y crear los índices al final redujo la carga.
+\end{enumerate}
+
+\section{Reflexión crítica}
+
+\subsection{Riesgos de procesar datos dañados}
+El error más peligroso es el que no se ve. Un archivo que falla se nota de inmediato; uno que se abre y entrega menos filas produce un resultado incompleto con apariencia normal. También hay riesgo en reparar de más: completar con ceros lo que falta o aceptar lo que solo un lector entiende convierte una duda en un dato falso.
+
+\subsection{Impacto en la toma de decisiones}
+Unos pocos viajes con distancias imposibles pueden cambiar un promedio y, con él, una decisión sobre tarifas o zonas. Rechazar también tiene consecuencias: un importe negativo puede ser una devolución. Por eso los registros rechazados no se borran y conservan su valor original, para que otra persona pueda revisar el criterio.
+
+\subsection{Medidas para un ambiente productivo}
+\begin{itemize}
+    \item Acordar el esquema con quien entrega los datos y avisar antes de cambiarlo.
+    \item Validar cada archivo al recibirlo: tamaño, número de filas, esquema y huella SHA-256.
+    \item Conservar los originales sin modificación para poder repetir el proceso.
+    \item Enviar una alerta cuando la calidad baje del mínimo configurado.
+    \item Asignar un responsable y un plazo para revisar la cuarentena.
+\end{itemize}
+
+\subsection{Reflexión del equipo}
+% Esta parte debe reflejar la experiencia de los tres integrantes: revísenla y ajústenla.
+Al comenzar, recuperar un archivo parecía equivalente a lograr abrirlo. El archivo que se abría sin error y devolvía cero filas cambió esa idea y terminó definiendo la estrategia de la fase 3. También aprendimos que una solución que funciona con una muestra puede fallar con los datos completos: la memoria, la escritura sin duplicados y el tiempo de carga solo aparecieron como problemas con millones de viajes.
+
+Dividir el trabajo por fases obligó a acordar qué entrega cada una, con qué columnas y con qué identificador. Ese acuerdo permitió unir las tres partes en un solo proyecto. Si empezáramos de nuevo, revisaríamos el enunciado completo antes de elegir la forma de leer los datos, porque parte del trabajo se rehízo para respetar la capa RAW y la lectura directa de Parquet.
+
+\section{Referencias}
+
+\begin{itemize}\setlength{\itemsep}{0.15em}
+    \item Díaz Zúñiga, P. (2026). \textit{Proyecto II Parcial: caso de estudio a desarrollar}. Modelado Avanzado de Bases de Datos, ESPE.
+    \item NYC Taxi \& Limousine Commission. \textit{TLC Trip Record Data}. \url{https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page}
+    \item Apache Software Foundation. \textit{Apache Parquet Testing}. \url{https://github.com/apache/parquet-testing}
+    \item Apache Software Foundation. \textit{Spark SQL, DataFrames and Datasets Guide, 3.5.3}. \url{https://spark.apache.org/docs/3.5.3/}
+    \item Apache Software Foundation. \textit{PyArrow Documentation}. \url{https://arrow.apache.org/docs/python/}
+    \item Databricks. \textit{Databricks Documentation}. \url{https://docs.databricks.com/}
+    \item Delta Lake. \textit{Delta Lake Documentation}. \url{https://docs.delta.io/}
+    \item PostgreSQL Global Development Group. \textit{PostgreSQL 16 Documentation}. \url{https://www.postgresql.org/docs/16/}
+    \item Docker Inc. \textit{Docker Compose Documentation}. \url{https://docs.docker.com/compose/}
+\end{itemize}
+
+\end{document}

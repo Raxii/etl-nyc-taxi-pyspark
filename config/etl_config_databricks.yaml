@@ -1,0 +1,61 @@
+# Configuracion para ejecutar el pipeline DENTRO de Databricks (computo serverless).
+# Las capas viven en el Volume workspace.nyc_taxi.lakehouse y la carga final son tablas Delta en workspace.nyc_taxi.
+project: etl_spark_parquet_advanced
+
+paths:
+  base_dir: /Volumes/workspace/nyc_taxi/lakehouse   # Volume de Unity Catalog (capas raw ... audit)
+  raw: raw
+  bronze: bronze
+  silver: silver
+  gold: gold
+  quarantine: quarantine
+  audit: audit
+  metadata: metadata
+  logs: /tmp/etl_nyc_logs     # disco local del computo; cada notebook copia el log al Volume (lakehouse/logs)
+
+sources:
+  databricks_volume: /Volumes/workspace/nyc_taxi/archivos   # repositorio de origen en la nube (credenciales en .env)
+  files:                      # los 11 archivos minimos del caso (seccion 2)
+    - {service: yellow, year: 2020, month: 1}
+    - {service: yellow, year: 2021, month: 1}
+    - {service: yellow, year: 2022, month: 1}
+    - {service: yellow, year: 2022, month: 2}
+    - {service: yellow, year: 2023, month: 1}
+    - {service: yellow, year: 2023, month: 2}
+    - {service: yellow, year: 2023, month: 3}
+    - {service: yellow, year: 2023, month: 4}
+    - {service: green, year: 2023, month: 1}
+    - {service: green, year: 2023, month: 2}
+    - {service: fhvhv, year: 2023, month: 1}
+  services: [yellow, green, fhvhv]
+  bad_parquet_dir: bad_parquet
+  tlc_base_url: https://d37ci6vzurychx.cloudfront.net/trip-data
+  zone_lookup_url: https://d37ci6vzurychx.cloudfront.net/misc/taxi_zone_lookup.csv
+  parquet_testing_zip: https://github.com/apache/parquet-testing/archive/refs/heads/master.zip
+
+spark:
+  app_name: ETL_NYC_TLC_Lakehouse
+  master: serverless          # informativo: en Databricks la sesion la crea el runtime
+  driver_memory: 16g          # informativo (serverless ajusta la memoria); > 4g evita el modo liviano
+  shuffle_partitions: 96      # ~26 M filas en el servicio mas grande (AQE las reagrupa)
+  max_records_per_file: 2000000
+  session_timezone: UTC        # conserva la hora local de NY tal como viene en el archivo
+
+extraction:
+  deep_scan_max_mb: 64         # archivos menores a este tamano se leen completos para detectar paginas corruptas
+  try_folder_read: true        # demuestra la lectura de carpetas particionadas completas por servicio
+
+transformation:                # Fase 4 (Byron)
+  tip_percentage_base: fare_amount   # PENDIENTE de confirmar con el ingeniero: fare_amount | total_amount
+  target_rows_per_file: 2000000      # control de archivos de salida (filas por archivo Parquet)
+
+
+database:
+  engine: delta                # tablas Delta administradas por Unity Catalog
+  catalog: workspace
+  schema: nyc_taxi
+  write_mode: overwrite
+
+quality:
+  min_quality_percentage: 90
+  rules_file: metadata/business_rules.json

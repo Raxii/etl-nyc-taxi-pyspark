@@ -1,0 +1,13 @@
+{"critical_not_null":["pickup_datetime","dropoff_datetime","pickup_location_id","dropoff_location_id","trip_distance","total_amount"],
+"reject_rules":[
+{"rule":"R01_NULL_CRITICO","expr":"campo critico IS NULL","stage":"silver"},
+{"rule":"R02_FECHA_INVERTIDA","expr":"pickup_datetime > dropoff_datetime","stage":"silver"},
+{"rule":"R03_FECHA_FUTURA","expr":"pickup_datetime > current_timestamp()","stage":"silver"},
+{"rule":"R04_FUERA_DE_PARTICION","expr":"year(pickup_datetime) != partition_year OR month(pickup_datetime) != partition_month","stage":"silver"},
+{"rule":"R05_MONTO_NEGATIVO","expr":"fare_amount < 0 OR total_amount < 0 OR tip_amount < 0","stage":"silver"},
+{"rule":"R06_DISTANCIA_INVALIDA","expr":"trip_distance <= 0","stage":"silver"},
+{"rule":"R07_DURACION_INVALIDA","expr":"trip_duration_minutes <= 0 OR trip_duration_minutes > 480","stage":"silver"},
+{"rule":"R08_VELOCIDAD_IRREAL","expr":"average_speed_mph > 100","stage":"silver"},
+{"rule":"R09_DUPLICADO_TECNICO","expr":"row_number() over (partition by trip_id) > 1","stage":"silver"}],
+"suspicious_rules":["total_amount <= 0","tip_percentage > 100","average_speed_mph > 60","fare_per_mile > 50"],
+"limits":{"max_duration_minutes":480,"max_speed_mph":100,"max_tip_percentage":100,"airport_location_ids":[1,132,138]}}

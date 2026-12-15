@@ -1,0 +1,8 @@
+{"service_type":"fhvhv","source":"NYC TLC High Volume FHV Trip Records - Data Dictionary","columns":[
+{"name":"hvfhs_license_num","type":"string"},{"name":"dispatching_base_num","type":"string"},{"name":"originating_base_num","type":"string"},
+{"name":"request_datetime","type":"timestamp"},{"name":"on_scene_datetime","type":"timestamp"},{"name":"pickup_datetime","type":"timestamp"},
+{"name":"dropoff_datetime","type":"timestamp"},{"name":"PULocationID","type":"long"},{"name":"DOLocationID","type":"long"},
+{"name":"trip_miles","type":"double"},{"name":"trip_time","type":"long"},{"name":"base_passenger_fare","type":"double"},{"name":"tolls","type":"double"},
+{"name":"bcf","type":"double"},{"name":"sales_tax","type":"double"},{"name":"congestion_surcharge","type":"double"},{"name":"airport_fee","type":"double"},
+{"name":"tips","type":"double"},{"name":"driver_pay","type":"double"},{"name":"shared_request_flag","type":"string"},{"name":"shared_match_flag","type":"string"},
+{"name":"access_a_ride_flag","type":"string"},{"name":"wav_request_flag","type":"string"},{"name":"wav_match_flag","type":"string"}]}
